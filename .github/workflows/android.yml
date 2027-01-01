@@ -1,3 +1,5 @@
+
+
 name: Build Android APK
 
 on:
@@ -35,8 +37,7 @@ jobs:
           unzip -q WeChatRadar-GitHub-Upload.zip -d extracted
           echo "PROJECT_DIR=$GITHUB_WORKSPACE/extracted/WeChatRadar-GitHub" >> $GITHUB_ENV
 
-      - name: Build APK
-        run: |- name: Fix Java newline literal
+      - name: Fix Java newline literal
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -49,6 +50,9 @@ jobs:
           p.write_text(s.replace(old, new), encoding="utf-8")
           print("Fixed Java newline literal.")
           PY
+
+      - name: Build APK
+        run: |
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
