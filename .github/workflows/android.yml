@@ -1,5 +1,4 @@
 
-
 name: Android APK Builder
 
 on:
@@ -18,30 +17,63 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Grant execute permission
+      - name: Extract Android project
         run: |
-          chmod +x gradlew
+          set -e
+          ZIP_FILE="WeChatRadar-GitHub-Upload.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Android ZIP file not found!"
+            exit 1
+          fi
+
+          mkdir -p android-source
+          unzip -q "$ZIP_FILE" -d android-source
+
+          echo "ZIP extraction completed."
+
+      - name: Find Android project
+        id: project
+        run: |
+          set -e
+
+          GRADLEW=$(find android-source \
+            -type f -name gradlew -print -quit)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found in ZIP!"
+            echo "Please check Android project contents."
+            find android-source -maxdepth 4 -type f | head -100
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW")
+
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Found project: $PROJECT_DIR"
 
       - name: Build Debug APK
         run: |
-          ./gradlew assembleDebug --stacktrace
+          set -e
+          cd "${{ steps.project.outputs.project_dir }}"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Android-APK
-          path: |
-            **/build/outputs/apk/debug/*.apk
+          name: WeChatRadar-Android-APK
+          path: android-source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
