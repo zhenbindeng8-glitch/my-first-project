@@ -1,79 +1,48 @@
 
-name: Android APK Builder
+
+name: Android APK Diagnostic
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Android APK
+  inspect:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Extract Android project
+      - name: Inspect ZIP
         run: |
-          set -e
-          ZIP_FILE="WeChatRadar-GitHub-Upload.zip"
+          set -eux
 
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Android ZIP file not found!"
-            exit 1
-          fi
+          echo "=== Repository files ==="
+          ls -lah
 
+          echo "=== Check ZIP ==="
+          test -f WeChatRadar-GitHub-Upload.zip
+
+          echo "=== ZIP contents ==="
+          unzip -l WeChatRadar-GitHub-Upload.zip
+
+          echo "=== Extract ZIP ==="
           mkdir -p android-source
-          unzip -q "$ZIP_FILE" -d android-source
+          unzip -q WeChatRadar-GitHub-Upload.zip -d android-source
 
-          echo "ZIP extraction completed."
+          echo "=== Find Gradle files ==="
+          find android-source -maxdepth 7 -type f \
+            \( -name "gradlew" \
+            -o -name "settings.gradle" \
+            -o -name "settings.gradle.kts" \
+            -o -name "build.gradle" \
+            -o -name "build.gradle.kts" \) -print
 
-      - name: Find Android project
-        id: project
-        run: |
-          set -e
-
-          GRADLEW=$(find android-source \
-            -type f -name gradlew -print -quit)
-
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found in ZIP!"
-            echo "Please check Android project contents."
-            find android-source -maxdepth 4 -type f | head -100
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$GRADLEW")
-
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Found project: $PROJECT_DIR"
-
-      - name: Build Debug APK
-        run: |
-          set -e
-          cd "${{ steps.project.outputs.project_dir }}"
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: WeChatRadar-Android-APK
-          path: android-source/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          echo "=== Directory structure ==="
+          find android-source -maxdepth 3 -type d -print
