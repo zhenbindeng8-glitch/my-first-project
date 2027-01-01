@@ -36,7 +36,19 @@ jobs:
           echo "PROJECT_DIR=$GITHUB_WORKSPACE/extracted/WeChatRadar-GitHub" >> $GITHUB_ENV
 
       - name: Build APK
+        run: |- name: Fix Java newline literal
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("extracted/WeChatRadar-GitHub/app/src/main/java/com/example/wechatradar/MainActivity.java")
+          s = p.read_text(encoding="utf-8")
+          old = ".append('\\\\n');"
+          new = ".append('\\n');"
+          if old not in s:
+              raise SystemExit("Expected broken Java newline literal was not found.")
+          p.write_text(s.replace(old, new), encoding="utf-8")
+          print("Fixed Java newline literal.")
+          PY
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
