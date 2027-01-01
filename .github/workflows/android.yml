@@ -1,5 +1,4 @@
 
-
 name: Build Android APK
 
 on:
@@ -37,18 +36,37 @@ jobs:
           unzip -q WeChatRadar-GitHub-Upload.zip -d extracted
           echo "PROJECT_DIR=$GITHUB_WORKSPACE/extracted/WeChatRadar-GitHub" >> $GITHUB_ENV
 
-      - name: Fix Java newline literal
+      - name: Fix Java source
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("extracted/WeChatRadar-GitHub/app/src/main/java/com/example/wechatradar/MainActivity.java")
+
+          if not p.exists():
+              raise SystemExit("MainActivity.java not found")
+
           s = p.read_text(encoding="utf-8")
+
           old = ".append('\\\\n');"
           new = ".append('\\n');"
-          if old not in s:
-              raise SystemExit("Expected broken Java newline literal was not found.")
-          p.write_text(s.replace(old, new), encoding="utf-8")
-          print("Fixed Java newline literal.")
+
+          if old in s:
+              s = s.replace(old, new)
+
+          import_line = "import android.graphics.drawable.GradientDrawable;"
+          if import_line not in s:
+              package_line = "package com.example.wechatradar;"
+              if package_line not in s:
+                  raise SystemExit("Package declaration not found")
+              s = s.replace(
+                  package_line,
+                  package_line + "\n\n" + import_line,
+                  1
+              )
+
+          p.write_text(s, encoding="utf-8")
+          print("Java source fixes applied successfully.")
           PY
 
       - name: Build APK
