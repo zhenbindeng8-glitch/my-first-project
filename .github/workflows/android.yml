@@ -36,6 +36,18 @@ jobs:
           mkdir -p android-source
           unzip -q WeChatRadar-GitHub-Upload.zip -d android-source
 
+      - name: Fix escaped newline literals
+        working-directory: android-source/WeChatRadar-GitHub
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/example/wechatradar/MainActivity.java")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace(r"\\n", r"\n")
+          p.write_text(s, encoding="utf-8")
+          print("Fixed escaped newline literals in MainActivity.java")
+          PY
+
       - name: Build Android APK
         working-directory: android-source/WeChatRadar-GitHub
         run: |
