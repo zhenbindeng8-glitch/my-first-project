@@ -1,5 +1,5 @@
 
-name: Android APK Builder
+name: Build Android APK
 
 on:
   push:
@@ -12,7 +12,6 @@ permissions:
 
 jobs:
   build:
-    name: Build WeChatRadar APK
     runs-on: ubuntu-latest
 
     steps:
@@ -25,38 +24,48 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.10.2
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
       - name: Extract Android project
         run: |
-          set -e
           mkdir -p android-source
-          unzip -q WeChatRadar-GitHub-Upload.zip -d android-source
+          unzip -o WeChatRadar-GitHub-Upload.zip -d android-source
 
-      - name: Fix escaped newline literals
+      - name: Fix Java source
         working-directory: android-source/WeChatRadar-GitHub
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("app/src/main/java/com/example/wechatradar/MainActivity.java")
           s = p.read_text(encoding="utf-8")
+
+          # 修复被错误转义的换行符
           s = s.replace(r"\\n", r"\n")
+
+          # 补充 GradientDrawable 导入
+          imp = "import android.graphics.drawable.GradientDrawable;"
+          if imp not in s:
+              package_line = s.find("\n", s.find("package "))
+              if package_line != -1:
+                  s = s[:package_line + 1] + "\n" + imp + "\n" + s[package_line + 1:]
+              else:
+                  raise RuntimeError("找不到 Java package 声明")
+
           p.write_text(s, encoding="utf-8")
-          print("Fixed escaped newline literals in MainActivity.java")
+          print("Java source fixes applied")
           PY
 
-      - name: Build Android APK
+      - name: Build debug APK
         working-directory: android-source/WeChatRadar-GitHub
-        run: |
-          gradle --no-daemon assembleDebug --stacktrace
+        run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: WeChatRadar-APK
+          name: WeChatRadar-debug-APK
           path: android-source/WeChatRadar-GitHub/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 14
